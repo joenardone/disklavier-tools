@@ -15,7 +15,8 @@ def extract_left_channel_to_mp3(wav_path, mp3_path,
                                  sample_rate=44100,
                                  title=None,
                                  artist=None,
-                                 album=None):
+                                 album=None,
+                                 *, track_number=None):
     """
     Extract left channel from stereo WAV and encode to MP3.
     
@@ -34,6 +35,7 @@ def extract_left_channel_to_mp3(wav_path, mp3_path,
         title: ID3 title tag
         artist: ID3 artist tag
         album: ID3 album tag
+        track_number: ID3 track number tag
     """
     wav_path = Path(wav_path)
     mp3_path = Path(mp3_path)
@@ -72,7 +74,7 @@ def extract_left_channel_to_mp3(wav_path, mp3_path,
             '-id3v2_version', '3',
             '-write_xing', '1',
         ]
-        for key, value in (('title', title), ('artist', artist), ('album', album)):
+        for key, value in (('title', title), ('artist', artist), ('album', album), ('track', track_number)):
             if value:
                 ffmpeg_cmd.extend(['-metadata', f'{key}={value}'])
         ffmpeg_cmd.append(str(encoded))

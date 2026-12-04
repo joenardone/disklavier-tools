@@ -17,13 +17,14 @@ For CD audio conversion, install [FFmpeg](https://ffmpeg.org/download.html) with
 Start with unmodified stereo 44.1 kHz WAV rips. On the supported discs, the right channel carries the piano performance as FSK and the left channel carries the accompaniment. The converter aligns the FSK symbols and uses their positions in the original WAV for MIDI timing. It copies the accompaniment to both MP3 channels and preserves the WAV's lead-in.
 
 ```powershell
-python pianosoft_cd.py "01 - Track Name.wav" "C:\Music\Disklavier\Album"
+python pianosoft_cd.py "track-01.wav" "C:\Music\Disklavier\Album"
 python pianosoft_cd.py "C:\Music\CD Rips\Album" "C:\Music\Disklavier\Album"
+python pianosoft_cd.py "unlabeled.wav" "C:\Music\Disklavier\Album" --track-number 1 --title "Track Name"
 ```
 
 The folder command processes the WAVs directly in that folder. It writes Type 0 MIDI and protects existing output files. Optional `--album` and `--bitrate` flags set the MP3 album tag and bitrate. The default MP3 is stereo, 44.1 kHz, 192 kbps, with ID3v2.3 metadata.
 
-The converter uses the WAV's filename stem for both outputs. Use the original two-digit CD track number and title for the pair, for example `01 - Track Name.mid` and `01 - Track Name.mp3`. Keep both files together for playback and apply any rename to both. A WAV already named `01 - Track Name.wav` produces that pair directly.
+The converter writes `01 - Track Name.mid` and `01 - Track Name.mp3` using the original CD track number. It recognizes numbered WAV names such as `track-01.wav`, `01 Track01.wav`, and `01 - Track Name.wav`. A title supplied in the filename takes priority over the embedded PianoSoft title. Use `--track-number` or `--title` on a single WAV to override these values or supply missing information. The MP3 receives the selected title and track number as tags. Keep both files together for playback.
 
 Run `python wav_to_midi_decoder.py --help` for MIDI-only conversion or `python extract_audio_lchannel.py --help` for accompaniment-only conversion. Keep `fsk_reference_waveforms.json` beside the scripts. Its 16 short waveforms are the decoder's calibration data.
 
