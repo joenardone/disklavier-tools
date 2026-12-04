@@ -5,10 +5,24 @@ Compatible with Yamaha DKC-900 specifications.
 """
 
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import wave
+
+
+def has_left_channel_signal(wav):
+    """Check every left PCM sample of a stereo WAV for digital silence."""
+    sample_width = wav.getsampwidth()
+    frame_width = 2 * sample_width
+    silent_byte = b'\x80' if sample_width == 1 else b'\x00'
+    for frames in iter(lambda: wav.readframes(65536), b''):
+        for offset in range(sample_width):
+            if frames[offset::frame_width].strip(silent_byte):
+                return True
+    return False
+
 
 def extract_left_channel_to_mp3(wav_path, mp3_path, 
                                  bitrate="192k",
@@ -16,7 +30,7 @@ def extract_left_channel_to_mp3(wav_path, mp3_path,
                                  title=None,
                                  artist=None,
                                  album=None,
-                                 *, track_number=None):
+                                 *, track_number=None) -> bool | None:
     """
     Extract left channel from stereo WAV and encode to MP3.
     
@@ -36,6 +50,9 @@ def extract_left_channel_to_mp3(wav_path, mp3_path,
         artist: ID3 artist tag
         album: ID3 album tag
         track_number: ID3 track number tag
+
+    Returns True when an MP3 was written, None when there is no accompaniment,
+    or False when the input cannot be read or encoded.
     """
     wav_path = Path(wav_path)
     mp3_path = Path(mp3_path)
@@ -47,13 +64,22 @@ def extract_left_channel_to_mp3(wav_path, mp3_path,
             channels = wav.getnchannels()
             rate = wav.getframerate()
             duration = wav.getnframes() / rate
+            has_accompaniment = channels == 2 and has_left_channel_signal(wav)
     except (OSError, EOFError, wave.Error) as error:
         print(f"  ERROR: {error}")
         return False
 
     print(f"  Input: {channels} channels, {rate} Hz, {duration:.2f} sec")
-    if channels != 2:
-        print(f"  ERROR: Expected stereo (2 channels), got {channels}")
+    if channels not in (1, 2):
+        print(f"  ERROR: Expected mono or stereo, got {channels} channels")
+        return False
+    if not has_accompaniment:
+        print("  No accompaniment, skipping MP3")
+        return None
+
+    ffmpeg = shutil.which('ffmpeg')
+    if ffmpeg is None:
+        print("  ERROR: Install FFmpeg with libmp3lame and add it to PATH")
         return False
 
     mp3_path.parent.mkdir(parents=True, exist_ok=True)
@@ -63,7 +89,7 @@ def extract_left_channel_to_mp3(wav_path, mp3_path,
     with TemporaryDirectory(prefix='.pianosoft-audio-', dir=mp3_path.parent) as temp_dir:
         encoded = Path(temp_dir) / 'audio.mp3'
         ffmpeg_cmd = [
-            'ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'error',
+            ffmpeg, '-nostdin', '-hide_banner', '-loglevel', 'error',
             '-i', str(wav_path),
             '-map', '0:a:0',
             '-map_metadata', '-1',
@@ -121,7 +147,8 @@ def batch_extract_audio(input_dir, output_dir, album="PianoSoft Plus Audio CD", 
     print(f"Files:  {len(wav_files)}")
     print()
     
-    success_count = 0
+    converted_count = 0
+    skipped_count = 0
     
     for wav_file in wav_files:
         # Extract track number and title from filename
@@ -146,14 +173,16 @@ def batch_extract_audio(input_dir, output_dir, album="PianoSoft Plus Audio CD", 
             album=album
         )
         
-        if success:
-            success_count += 1
+        if success is True:
+            converted_count += 1
+        elif success is None:
+            skipped_count += 1
         print()
     
     print(f"{'='*70}")
-    print(f"COMPLETE: {success_count}/{len(wav_files)} files converted")
+    print(f"COMPLETE: {converted_count}/{len(wav_files)} MP3s created, {skipped_count} without accompaniment")
     print(f"{'='*70}")
-    return success_count == len(wav_files)
+    return converted_count + skipped_count == len(wav_files)
 
 if __name__ == "__main__":
     import argparse
@@ -189,4 +218,4 @@ if __name__ == "__main__":
             album=args.album
         )
 
-    sys.exit(0 if success else 1)
+    sys.exit(1 if success is False else 0)

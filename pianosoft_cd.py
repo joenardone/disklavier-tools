@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Convert a PianoSoft Plus Audio CD WAV rip to matching MIDI and MP3 files."""
+"""Convert a PianoSoft Plus Audio CD WAV rip to MIDI and optional accompaniment MP3."""
 
 import argparse
 from pathlib import Path
@@ -36,8 +36,8 @@ def track_number_and_title(stem, track_number):
     return track_number, title
 
 
-def publish_pair(staged_files, destinations):
-    """Publish both files, removing files created by this run if copying fails."""
+def publish_outputs(staged_files, destinations):
+    """Publish the staged files and remove partial outputs if copying fails."""
     created = []
     try:
         for staged, destination in zip(staged_files, destinations):
@@ -72,19 +72,25 @@ def convert_track(wav_path, output_dir, bitrate, album, *, track_number=None, ti
 
         if not convert_to_type0(staged_midi, backup=False):
             raise ValueError('Could not produce Type 0 MIDI for playback')
-        if not extract_left_channel_to_mp3(
+        encoded = extract_left_channel_to_mp3(
             wav_path, staged_mp3, bitrate=bitrate, album=album,
             title=title, track_number=track_number,
-        ):
+        )
+        if encoded is False:
             raise ValueError('Accompaniment encoding failed')
-        publish_pair((staged_midi, staged_mp3), (midi, mp3))
-    print(f'Created {midi.name} and {mp3.name}')
+
+        if encoded:
+            publish_outputs((staged_midi, staged_mp3), (midi, mp3))
+            print(f'Created {midi.name} and {mp3.name}')
+        else:
+            publish_outputs((staged_midi,), (midi,))
+            print(f'Created {midi.name}')
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('input', type=Path, help='Stereo WAV file or folder of stereo WAV files')
-    parser.add_argument('output_dir', type=Path, help='Destination folder for MIDI and MP3 pairs')
+    parser.add_argument('input', type=Path, help='PianoSoft WAV file or folder of WAV files')
+    parser.add_argument('output_dir', type=Path, help='Destination folder for MIDI and accompaniment MP3s')
     parser.add_argument('--bitrate', default='192k', help='MP3 bitrate (default: 192k)')
     parser.add_argument('--album', default='PianoSoft Plus Audio CD', help='MP3 album tag')
     parser.add_argument('--track-number', type=int, choices=range(1, 100), metavar='1–99',
@@ -106,9 +112,6 @@ def main():
 
     if not tracks:
         parser.error(f'No WAV files in {args.input}')
-    if shutil.which('ffmpeg') is None:
-        parser.error('Install FFmpeg with libmp3lame and add it to PATH')
-
     try:
         args.output_dir.mkdir(parents=True, exist_ok=True)
     except OSError as error:
@@ -125,7 +128,7 @@ def main():
         else:
             succeeded += 1
 
-    print(f'Created {succeeded} of {len(tracks)} MIDI/MP3 pairs in {args.output_dir}')
+    print(f'Converted {succeeded} of {len(tracks)} WAVs in {args.output_dir}')
     return 0 if succeeded == len(tracks) else 1
 
 

@@ -1,6 +1,6 @@
 # Disklavier Tools
 
-Convert Yamaha PianoSoft Plus Audio CD WAV rips to synchronized MIDI and MP3 pairs for Disklavier playback. The project also converts Yamaha floppy exports and includes file management and cover art tools for the DKC-900.
+Convert Yamaha PianoSoft Plus Audio CD WAV rips to MIDI with synchronized MP3 accompaniment where present. The project also converts Yamaha floppy exports and includes file management and cover art tools for the DKC-900.
 
 ## Setup
 
@@ -10,11 +10,11 @@ Install Python 3.12 or later and the project's dependencies.
 python -m pip install -r requirements.txt
 ```
 
-For CD audio conversion, install [FFmpeg](https://ffmpeg.org/download.html) with the `libmp3lame` encoder and put `ffmpeg` on your `PATH`.
+To encode accompaniment, install [FFmpeg](https://ffmpeg.org/download.html) with the `libmp3lame` encoder and put `ffmpeg` on your `PATH`. MIDI-only conversion works without FFmpeg.
 
 ## PianoSoft Plus Audio CDs
 
-Start with unmodified stereo 44.1 kHz WAV rips. On the supported discs, the right channel carries the piano performance as FSK and the left channel carries the accompaniment. The converter aligns the FSK symbols and uses their positions in the original WAV for MIDI timing. It copies the accompaniment to both MP3 channels and preserves the WAV's lead-in.
+Start with unmodified 44.1 kHz WAV rips. On the supported stereo discs, the right channel carries the piano performance as FSK and the left channel carries any accompaniment. The converter aligns the FSK symbols and uses their positions in the original WAV for MIDI timing. It copies the accompaniment to both MP3 channels and preserves the WAV's lead-in. A digitally silent left channel or a mono FSK rip produces MIDI only.
 
 ```powershell
 python pianosoft_cd.py "track-01.wav" "C:\Music\Disklavier\Album"
@@ -24,7 +24,7 @@ python pianosoft_cd.py "unlabeled.wav" "C:\Music\Disklavier\Album" --track-numbe
 
 The folder command processes the WAVs directly in that folder. It writes Type 0 MIDI and protects existing output files. Optional `--album` and `--bitrate` flags set the MP3 album tag and bitrate. The default MP3 is stereo, 44.1 kHz, 192 kbps, with ID3v2.3 metadata.
 
-The converter writes `01 - Track Name.mid` and `01 - Track Name.mp3` using the original CD track number. It recognizes numbered WAV names such as `track-01.wav`, `01 Track01.wav`, and `01 - Track Name.wav`. A title supplied in the filename takes priority over the embedded PianoSoft title. Use `--track-number` or `--title` on a single WAV to override these values or supply missing information. The MP3 receives the selected title and track number as tags. Keep both files together for playback.
+The converter writes `01 - Track Name.mid` using the original CD track number. Tracks with accompaniment also get `01 - Track Name.mp3`. It recognizes numbered WAV names such as `track-01.wav`, `01 Track01.wav`, and `01 - Track Name.wav`. A title supplied in the filename takes priority over the embedded PianoSoft title. Use `--track-number` or `--title` on a single WAV to override these values or supply missing information. The MP3 receives the selected title and track number as tags. Keep paired files together for playback.
 
 Run `python wav_to_midi_decoder.py --help` for MIDI-only conversion or `python extract_audio_lchannel.py --help` for accompaniment-only conversion. Keep `fsk_reference_waveforms.json` beside the scripts. Its 16 short waveforms are the decoder's calibration data.
 
