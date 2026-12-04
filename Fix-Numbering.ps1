@@ -14,7 +14,7 @@
     Process subdirectories recursively.
 
 .EXAMPLE
-    .\Fix-Numbering.ps1 -Path "\\RackStation\Music\Piano\MIDI" -Recurse
+    .\Fix-Numbering.ps1 -Path "C:\Music\MIDI" -Recurse
     Fix numbering in all subdirectories
 #>
 

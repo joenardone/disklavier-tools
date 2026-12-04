@@ -153,7 +153,7 @@ def find_fuzzy_duplicates(root_path):
                     classical_to_remove += 1
         
         print(f"Duplicate sets found: {len(duplicates)}")
-        print(f"Classical files that can be removed: {classical_to_remove}")
+        print(f"Classical files to review: {classical_to_remove}")
         print()
         print("="*70)
         print()
@@ -173,26 +173,7 @@ def find_fuzzy_duplicates(root_path):
             print(f"... and {len(duplicates) - 50} more duplicate sets")
             print()
         
-        # Summary
-        print("="*70)
-        print("RECOMMENDATION:")
-        print("="*70)
-        print()
-        print(f"Delete {classical_to_remove} files from Classical folders")
-        print(f"Keep organized composer folders")
-        print()
-        
-        current_total = 5371
-        after_removal = current_total - classical_to_remove
-        
-        print(f"Current total: {current_total} files")
-        print(f"After removal: {after_removal} files")
-        
-        if after_removal > 5000:
-            print(f"Still need to remove: {after_removal - 5000} more files")
-        else:
-            print(f"SUCCESS! {5000 - after_removal} files under limit")
-        print()
+        print('Check the matching performances before removing files.')
         
     else:
         print("No fuzzy duplicates found!")
@@ -203,7 +184,7 @@ def main():
     if len(sys.argv) != 2:
         print("Usage: python find_duplicates_fuzzy.py <directory>")
         print("\nExample:")
-        print("  python find_duplicates_fuzzy.py \\\\RackStation\\Music\\Piano\\MIDI")
+        print("  python find_duplicates_fuzzy.py \"C:/Music/MIDI\"")
         sys.exit(1)
     
     root_path = sys.argv[1]

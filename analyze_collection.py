@@ -170,7 +170,7 @@ def analyze_collection(root_path):
     print("="*70)
     print(f"3. TYPE 1 FILES (not converted): {len(type1_files)} files")
     print("="*70)
-    print("These need convert_midi_type.exe --force to work optimally on DKC-900")
+    print("These need python convert_midi_type.py --force to work optimally on DKC-900")
     if type1_files:
         for filepath, info in type1_files[:20]:
             print(f"  {filepath.relative_to(root)} (tracks: {info['tracks']})")
@@ -241,7 +241,7 @@ def main():
     if len(sys.argv) != 2:
         print("Usage: python analyze_collection.py <directory>")
         print("\nExample:")
-        print("  python analyze_collection.py \\\\RackStation\\Music\\Piano\\MIDI")
+        print("  python analyze_collection.py \"C:/Music/MIDI\"")
         sys.exit(1)
     
     root_path = sys.argv[1]

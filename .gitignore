@@ -1,25 +1,33 @@
-# Python
+# Local environments, builds, and caches
+/.venv/
+/venv/
 __pycache__/
 *.py[cod]
-*$py.class
-*.so
-.Python
-build/
-dist/*.exe
-dist/*.pyz
 *.egg-info/
-.venv/
-venv/
-ENV/
+/.pytest_cache/
+/build/
+/dist/
+*.exe
+*.lnk
 
-# PyInstaller
-# *.spec files are tracked for building executables
-
-# Test files
-samples/test_*/
-samples/*test*.mid
-samples/exe_*.mid
-
-# Temporary files
+# Private inputs, outputs, archives, and test fixtures
+/output/
+/samples/
+/test*/
+/.local-archive/
+*.wav
+*.mid
+*.midi
+*.mp3
+*.fil
+*.fil.b64
+*.eseq
+*.img
+*.iso
+*.tags.txt
+*.db
+*.db-*
+*.pkl
+*.raw
+*.backup
 *.tmp
-temp_*.mid
