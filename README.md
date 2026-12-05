@@ -2,6 +2,11 @@
 
 Convert Yamaha PianoSoft Plus Audio CD WAV rips to MIDI with synchronized MP3 accompaniment where present. The project also converts Yamaha floppy exports and includes file management and cover art tools for the DKC-900.
 
+## Architecture and formats
+
+- [PianoSoft FSK decoder architecture](FSK_DECODER.md) covers waveform alignment, state transitions, and sample-based MIDI timing.
+- [Disklavier file formats and playback](FILE_FORMATS.md) covers the MIDI/MP3 layout, ESEQ floppy exports, XF metadata, and cover art registration.
+
 ## Setup
 
 Install Python 3.12 or later and the project's dependencies.
