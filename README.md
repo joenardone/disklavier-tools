@@ -4,7 +4,7 @@ Convert Yamaha PianoSoft Plus Audio CD WAV rips to MIDI with synchronized MP3 ac
 
 ## Architecture and formats
 
-- [PianoSoft FSK decoder architecture](FSK_DECODER.md) covers waveform alignment, state transitions, and sample-based MIDI timing.
+- [PianoSoft 16-DPSK decoder architecture](DPSK_DECODER.md) covers waveform alignment, phase transitions, and sample-based MIDI timing.
 - [Disklavier file formats and playback](FILE_FORMATS.md) covers the MIDI/MP3 layout, ESEQ floppy exports, XF metadata, and cover art registration.
 
 ## Setup
@@ -19,7 +19,7 @@ To encode accompaniment, install [FFmpeg](https://ffmpeg.org/download.html) with
 
 ## PianoSoft Plus Audio CDs
 
-Start with unmodified 44.1 kHz WAV rips. On the supported stereo discs, the right channel carries the piano performance as FSK and the left channel carries any accompaniment. The converter aligns the FSK symbols and uses their positions in the original WAV for MIDI timing. It copies the accompaniment to both MP3 channels and preserves the WAV's lead-in. A digitally silent left channel or a mono FSK rip produces MIDI only.
+Start with unmodified 44.1 kHz WAV rips. On the supported stereo discs, the right channel carries the piano performance as 16-DPSK and the left channel carries any accompaniment. The converter aligns the DPSK symbols and uses their positions in the original WAV for MIDI timing. It copies the accompaniment to both MP3 channels and preserves the WAV's lead-in. A digitally silent left channel or a mono DPSK rip produces MIDI only.
 
 ```powershell
 python pianosoft_cd.py "track-01.wav" "C:\Music\Disklavier\Album"

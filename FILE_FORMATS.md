@@ -1,6 +1,6 @@
 # Disklavier file formats and playback
 
-The project has two conversion paths. PianoSoft CD WAV rips use a shared audio clock to recover the piano part and any speaker accompaniment. Floppy exports provide a sequence of MIDI events and delays that `fil2mid.py` converts directly. Both workflows produce Standard MIDI Files. [FSK decoder architecture](FSK_DECODER.md) · [FIL converter](fil2mid.py)
+The project has two conversion paths. PianoSoft CD WAV rips use a shared audio clock to recover the piano part and any speaker accompaniment. Floppy exports provide a sequence of MIDI events and delays that `fil2mid.py` converts directly. Both workflows produce Standard MIDI Files. [16-DPSK decoder architecture](DPSK_DECODER.md) · [FIL converter](fil2mid.py)
 
 ## PianoSoft CD playback files
 

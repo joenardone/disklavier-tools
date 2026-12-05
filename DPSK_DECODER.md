@@ -1,11 +1,13 @@
-# PianoSoft FSK decoder architecture
+# PianoSoft 16-DPSK decoder architecture
 
-A supported PianoSoft Plus Audio CD rip stores the piano performance as an FSK signal in the right WAV channel. The left channel carries any speaker accompaniment. Both channels share the same 44,100 Hz sample clock. A mono FSK rip supplies the piano signal directly.
+A supported PianoSoft Plus Audio CD rip stores the piano performance as **16-DPSK**, or 16-level differential phase-shift keying, in the right WAV channel. The left channel carries any speaker accompaniment. Both channels share the same 44,100 Hz sample clock. A mono rip of the data channel supplies the piano signal directly.
+
+Yamaha's CD modulation patent describes a 6.30 kHz carrier, 3,150 symbols per second, and four bits per symbol. The phase change between successive symbols carries the nibble. Other audio/MIDI CD formats can use frequency-shift keying, where the carrier frequency carries the symbol. [Yamaha modulation patent, Fig. 5](https://patents.google.com/patent/JP2002215145A/en) · [Yamaha US patent on multiple modulations](https://patents.google.com/patent/US7348482B2/en)
 
 ```mermaid
 flowchart LR
-    WAV["44.1 kHz WAV"] -->|"Right channel or mono"| FSK["Align and identify FSK states"]
-    FSK --> Bytes["Recover nibbles and bytes"]
+    WAV["44.1 kHz WAV"] -->|"Right channel or mono"| DPSK["Align and identify carrier phases"]
+    DPSK --> Bytes["Recover nibbles and bytes"]
     Bytes --> Events["Parse and timestamp MIDI events"]
     Events --> MIDI["Type 0 MIDI"]
     WAV -->|"Left channel with a signal"| MP3["Stereo accompaniment MP3"]
@@ -18,20 +20,21 @@ The piano decoder reads the WAV and recovers timed MIDI events. The CD converter
 | Parameter | Value |
 | --- | --- |
 | WAV sample rate | 44,100 Hz |
+| Carrier frequency | 6,300 Hz |
 | Symbol width | 14 samples |
 | Symbol rate | 3,150 symbols per second |
-| Symbol states | 16 |
-| Recovered data | 4 bits per state transition |
+| Phase states | 16, spaced 22.5° apart |
+| Recovered data | 4 bits per phase transition |
 
-The calibration file contains one 14-sample waveform for each of the 16 states. The decoder subtracts the mean from each reference and scales it to unit length. It applies the same centering to each input window and scores the window by its normalized dot product with each reference. The highest-scoring reference identifies the state. Matching the entire short waveform uses its shape and phase even when a window covers less than a full cycle. [Waveform references](fsk_reference_waveforms.json) · [Correlation code](wav_to_midi_decoder.py)
+The calibration file, historically named `fsk_reference_waveforms.json`, contains one 14-sample waveform for each phase state. All 16 references repeat after seven samples, so each symbol spans two cycles of the same 6.3 kHz carrier. To classify a window, the decoder centers it and compares it against centered, unit-length reference waveforms using normalized correlation. The highest-scoring reference identifies the phase state. [Waveform references](fsk_reference_waveforms.json) · [Correlation code](wav_to_midi_decoder.py)
 
 The first nonzero sample locates the start of the carrier. Its position can fall inside a symbol, so `find_symbol_start` scores all 14 candidate sample phases near that onset. It uses up to 2,400 windows per candidate and averages the best reference score for each window, starting with the second window to avoid partial lead-in silence. The winning phase sets the 14-sample grid for the track. The decoder then matches symbols in blocks and ends the carrier stream at the first run of ten zero states. [Phase alignment and symbol extraction](wav_to_midi_decoder.py)
 
-On the affected Yamaha rips, starting the grid at the first nonzero sample put the windows out of phase. A one-sample error can select different states throughout the stream. Scoring the candidate phases recovered valid titles and events with the same waveform references and transition table.
+On the affected Yamaha rips, starting the grid at the first nonzero sample misaligned the windows with the symbol boundaries. A shifted window can contain samples from two different phase states. Scoring the candidate alignments recovered valid titles and events with the same waveform references and transition table.
 
 ## State transitions and byte framing
 
-The original encoding advances a 4-bit state with each nibble. The decoder reverses that transition with the fixed `REVERSE_SCRAMBLE` lookup table.
+The encoding represents each nibble as a step around the 16 phase states. The decoder takes the difference between adjacent states modulo 16 and maps the phase step back to a nibble with the fixed `REVERSE_SCRAMBLE` lookup table.
 
 ```text
 state_delta = (current_state - previous_state) & 0xF
@@ -60,8 +63,8 @@ delta_ticks  = event_tick - previous_event_tick
 
 The MIDI clock uses **480 pulses per quarter note at 120 BPM**, or 960 ticks per second. The fixed tempo represents elapsed time. The actual phrasing and tempo changes of the performance are preserved in the intervals between events. Rounding each absolute position before subtracting the previous tick limits quantization to half a tick, about **0.52 ms**, and avoids accumulating rounding error across a song.
 
-The WAV lead-in and the FSK sync leader remain part of the elapsed time. When the last event ends before the WAV, the decoder adds an All Notes Off message at the WAV end tick. The last musical event keeps its original timestamp. The accompaniment encoder keeps the same lead-in and copies the left channel to both MP3 channels. This gives the MIDI and MP3 the same time origin. [MIDI timing](wav_to_midi_decoder.py) · [Accompaniment extraction](extract_audio_lchannel.py)
+The WAV lead-in and the DPSK sync leader remain part of the elapsed time. When the last event ends before the WAV, the decoder adds an All Notes Off message at the WAV end tick. The last musical event keeps its original timestamp. The accompaniment encoder keeps the same lead-in and copies the left channel to both MP3 channels. This gives the MIDI and MP3 the same time origin. [MIDI timing](wav_to_midi_decoder.py) · [Accompaniment extraction](extract_audio_lchannel.py)
 
 ## Playback files
 
-The decoder writes one MIDI track with the title and tempo at tick zero. The CD converter uses the existing Type 0 converter to package that track for playback. The accompaniment stage writes an MP3 when the left channel has a signal. A mono FSK source or a wholly silent left channel produces MIDI only. See [Disklavier file formats and playback](FILE_FORMATS.md) for the file layout, tags, and album artwork.
+The decoder writes one MIDI track with the title and tempo at tick zero. The CD converter uses the existing Type 0 converter to package that track for playback. The accompaniment stage writes an MP3 when the left channel has a signal. A mono DPSK source or a wholly silent left channel produces MIDI only. See [Disklavier file formats and playback](FILE_FORMATS.md) for the file layout, tags, and album artwork.

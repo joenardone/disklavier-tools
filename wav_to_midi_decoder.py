@@ -1,28 +1,16 @@
 #!/usr/bin/env python3
 """
-FSK Audio to MIDI Decoder for Yamaha Pianosoft Plus Audio CDs
+16-DPSK Audio to MIDI Decoder for Yamaha PianoSoft Plus Audio CDs
 
-Decodes FSK-encoded MIDI data from audio (R-channel) back to MIDI files.
+Decodes MIDI data carried by 16-level differential phase-shift keying on the
+right audio channel. Each 14-sample symbol spans two cycles of a 6.3 kHz carrier.
 
-=== TEMPO: FIXED AT 120 BPM ===
-
-1. The Technical "Default" (120 BPM)
-   In the world of MIDI, 120 BPM is the industry-standard "null" or default value.
-   When Yamaha engineers recorded the original performances for these CDs:
-   - They set the recording sequence to a base of 120 BPM
-   - They used a resolution of 480 PPQ (Pulses Per Quarter Note)
-   - The MIDI data is "hard-coded" to the audio track timing at 44.1kHz
-   - Tempo is locked to the audio sample rate, not variable
-
-2. The "Effective" Tempo
-   While the file is technically at 120 BPM, the effective tempo is whatever the
-   musicians played. Because these are often live recordings:
-   - The tempo is variable (rubato) matching the singer/orchestra on the audio track
-   - Even if the song sounds like 80 BPM, the MIDI timing is 1:1 with the audio
-   - The timing follows time-code from the audio, not a tempo map
+The output MIDI uses 480 ticks per quarter note at a fixed 120 BPM. This time
+base represents elapsed time from the WAV. The performance's phrasing and
+tempo variations are carried by the intervals between events.
 
 === DECODING PIPELINE ===
-1. Load reference waveforms (16 FSK symbols)
+1. Load reference waveforms for the 16 carrier phases
 2. Extract symbols from audio using cross-correlation
 3. Decode symbols to nibbles using REVERSE_SCRAMBLE table
 4. Pair nibbles into bytes - KEEP 0xFF bytes for timing
@@ -51,7 +39,7 @@ PPQN = 480  # Pulses (ticks) Per Quarter Note
 TEMPO_BPM = 120  # Fixed tempo - locked to audio timing
 TEMPO_US = 500000  # Microseconds per quarter note (120 BPM)
 
-# FSK Timing: Each 0xFF byte = 2 symbols = 28 samples at 44.1kHz
+# DPSK timing: Each 0xFF byte = 2 symbols = 28 samples at 44.1 kHz
 SAMPLES_PER_0xFF = 28.0  # Audio samples per 0xFF timing byte
 
 # Universal Title Encryption Table - WORKING APPROACH
@@ -655,7 +643,7 @@ def correlate_symbols(samples, references):
 
 
 def find_symbol_start(audio, first_active_sample, references):
-    """Score all sample phases against the start of the FSK signal."""
+    """Score all sample alignments near the start of the DPSK carrier."""
     first_candidate = max(0, first_active_sample - SAMPLES_PER_SYMBOL + 1)
     candidates = range(first_candidate, first_candidate + SAMPLES_PER_SYMBOL)
     probe_symbols = min(2400, (len(audio) - candidates[-1]) // SAMPLES_PER_SYMBOL)
@@ -676,7 +664,7 @@ def extract_symbols_from_wav(wav_path, reference_waveforms):
     """Return symbols, their start sample, trailing silence, and total WAV samples."""
     sample_rate, audio = wavfile.read(wav_path)
     if sample_rate != SAMPLE_RATE:
-        raise ValueError(f'FSK decoding requires {SAMPLE_RATE} Hz audio (got {sample_rate} Hz)')
+        raise ValueError(f'DPSK decoding requires {SAMPLE_RATE} Hz audio (got {sample_rate} Hz)')
     if audio.ndim > 1:
         audio = audio[:, 1]
 
@@ -690,7 +678,7 @@ def extract_symbols_from_wav(wav_path, reference_waveforms):
             references[symbol] = waveform - waveform.mean()
     references /= np.maximum(np.linalg.norm(references, axis=1, keepdims=True), 1e-10)
 
-    # The first nonzero sample can be inside an FSK symbol. A one-sample
+    # The first nonzero sample can be inside a DPSK symbol. A one-sample
     # error changes the decoded nibbles even on an otherwise clean recording.
     first_active_sample = int(np.argmax(audio != 0))
     start = find_symbol_start(audio, first_active_sample, references)
@@ -871,7 +859,7 @@ def convert_0xff_to_ticks(ff_count):
 
 
 def convert_symbols_to_ticks(symbol_count):
-    """Convert a count of FSK symbols to MIDI ticks."""
+    """Convert a count of DPSK symbols to MIDI ticks."""
     return samples_to_ticks(symbol_count * SAMPLES_PER_SYMBOL)
 
 
@@ -890,7 +878,7 @@ def parse_midi_bytes(
     midi_bytes, byte_to_symbol_end=None, initial_symbol_position=0, debug=False, *,
     audio_start_sample=0,
 ):
-    """Parse channel messages and schedule each event at the end of its final FSK symbol."""
+    """Schedule each MIDI channel message at the end of its final DPSK symbol."""
     if byte_to_symbol_end is None:
         raise ValueError("Symbol mapping (byte_to_symbol_end) is required for timing extraction")
 
@@ -1326,7 +1314,7 @@ def decode_wav_to_midi(input_wav, output_midi, verbose=True, debug=False, apply_
     """
     if verbose:
         print("=" * 80)
-        print("FSK AUDIO TO MIDI DECODER")
+        print("16-DPSK AUDIO TO MIDI DECODER")
         print("=" * 80)
     
     # Step 1: Load references
@@ -1487,8 +1475,7 @@ def decode_wav_to_midi(input_wav, output_midi, verbose=True, debug=False, apply_
         print("[OK] DECODING COMPLETE")
         print("=" * 80)
     
-    # FSK duration for reference
-    fsk_duration_seconds = len(symbols) * SAMPLES_PER_SYMBOL / SAMPLE_RATE
+    carrier_duration_seconds = len(symbols) * SAMPLES_PER_SYMBOL / SAMPLE_RATE
     
     # Build return dictionary with stats and metadata
     result = {
@@ -1496,7 +1483,7 @@ def decode_wav_to_midi(input_wav, output_midi, verbose=True, debug=False, apply_
         'nibbles': len(nibbles),
         'bytes': len(midi_bytes),
         'events': len(events),
-        'fsk_duration': fsk_duration_seconds,
+        'fsk_duration': carrier_duration_seconds,  # Legacy statistics key
         'success': len(events) > 0
     }
     
@@ -1507,7 +1494,7 @@ def decode_wav_to_midi(input_wav, output_midi, verbose=True, debug=False, apply_
 
 def main():
     parser = argparse.ArgumentParser(
-        description='Decode FSK audio waveforms to MIDI files (fixed 120 BPM, locked to audio timing)',
+        description='Decode 16-DPSK audio to MIDI (fixed 120 BPM, locked to audio timing)',
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
